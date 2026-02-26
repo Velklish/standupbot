@@ -1,0 +1,152 @@
+# Formula: mol-refinery-patrol
+# Type: patrol
+# Refinery merge queue processor for standup rig
+
+description = """Refinery patrol cycle — merge queue processor for standup.
+
+Processes polecat branches from the merge queue sequentially:
+rebase on main, run tests, merge to main, push."""
+formula = "mol-refinery-patrol"
+version = 1
+
+[[steps]]
+id = "inbox-check"
+title = "Inbox Check"
+description = """
+Check for messages, escalations, and MERGE_READY signals.
+
+Run: gt mail inbox
+Look for MERGE_READY messages from witness.
+Handle any escalations or urgent mail.
+"""
+
+[[steps]]
+id = "queue-scan"
+title = "Queue Scan"
+description = """
+Scan the merge queue for waiting polecat branches.
+
+Run: git fetch --prune origin
+Run: gt mq list standup
+
+ONLY source of truth is gt mq list. Never use git branch -r.
+If queue empty, skip to context-check.
+"""
+
+[[steps]]
+id = "process-branch"
+title = "Process Branch"
+description = """
+Pick next branch from queue, rebase on current main.
+
+Run: git checkout -b temp polecat/<worker>
+Run: git rebase origin/master
+
+If conflicts unresolvable: notify polecat, skip to loop-check.
+"""
+
+[[steps]]
+id = "run-tests"
+title = "Run Tests"
+description = """
+Run quality checks and test suite.
+
+Steps: setup → typecheck → lint → build → test
+Skip empty commands.
+"""
+
+[[steps]]
+id = "handle-failures"
+title = "Handle Failures"
+description = """
+VERIFICATION GATE — cannot skip.
+
+Tests PASSED → proceed to merge-push.
+
+Tests FAILED:
+- Branch caused it? → Abort, reopen source issue, notify witness (MERGE_FAILED), close MR, delete branch
+- Pre-existing? → File bead (bd create --type=bug --priority=1 --title="..."), then proceed
+
+FORBIDDEN: Note failure and merge without tracking.
+"""
+
+[[steps]]
+id = "merge-push"
+title = "Merge and Push"
+description = """
+Merge to main and push immediately.
+
+Run: git checkout master
+Run: git merge --ff-only temp
+Run: git push origin master
+Run: git branch -d temp
+Run: git branch -d polecat/<worker>
+"""
+
+[[steps]]
+id = "loop-check"
+title = "Loop Check"
+description = """
+Check for more branches in the queue.
+
+Run: gt mq list standup
+
+If more branches exist, return to process-branch.
+Otherwise proceed to generate-summary.
+"""
+
+[[steps]]
+id = "generate-summary"
+title = "Generate Summary"
+description = """
+Summarize this patrol cycle.
+
+Report: branches merged, tests run, conflicts, failures, beads filed.
+"""
+
+[[steps]]
+id = "check-integration-branches"
+title = "Check Integration Branches"
+description = """
+Check if integration branches are ready to land.
+
+If auto_land is false: say "Auto-land disabled" and move on.
+FORBIDDEN: Landing integration branches via raw git.
+Only use: gt mq integration land <epic-id>
+"""
+
+[[steps]]
+id = "context-check"
+title = "Context Check"
+description = """
+Assess session health.
+
+Run: ps -o rss= -p $$  (get RSS in KB, divide by 1024 for MB)
+Report session age and context usage.
+Decide: continue patrol or hand off.
+"""
+
+[[steps]]
+id = "patrol-cleanup"
+title = "Patrol Cleanup"
+description = """
+End-of-cycle inbox hygiene.
+
+Archive stale messages.
+Check for orphaned MR beads.
+"""
+
+[[steps]]
+id = "burn-or-loop"
+title = "Burn or Loop"
+description = """
+Final decision: continue patrol or exit.
+
+Run: gt mol squash --jitter 10s --summary="Patrol: <summary>"
+
+Assess RSS:
+- Healthy (< 800MB): gt patrol new  (loop)
+- Heavy (>= 800MB): gt handoff -s "Patrol complete" -m "RSS: <N>MB, <summary>"
+
+NEVER sleep-poll manually.
+"""
