@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="StandupBot.Tests/StandupBot.Tests.csproj" />
+  <Project Path="StandupBot/StandupBot.csproj" />
+</Solution>

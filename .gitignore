@@ -1,0 +1,10 @@
+.runtime/
+.claude/commands/
+.logs/
+
+# .NET build artifacts
+bin/
+obj/
+*.user
+.vs/
+nupkg/
