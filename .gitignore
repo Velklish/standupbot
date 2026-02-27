@@ -1,0 +1,8 @@
+.runtime/
+.claude/commands/
+.logs/
+bin/
+obj/
+*.user
+.vs/
+nupkg/
